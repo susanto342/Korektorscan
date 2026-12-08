@@ -3,51 +3,57 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Korektor Lembar Jawaban Online + Rekap Excel</title>
+  <title>Korektor Lembar Jawaban Otomatis &amp; Analisis Kelas</title>
   <link rel="stylesheet" href="style.css" />
   <script async src="https://docs.opencv.org/4.8.0/opencv.js" onload="onOpenCvReady();"></script>
 </head>
 <body>
   <header class="topbar">
-    <h1>📷 Korektor Lembar Jawaban Online</h1>
-    <p>Kamera Live • Upload Scan • Rekap Nilai Otomatis ke Excel</p>
+    <h1>📷 Korektor Otomatis &amp; Analisis Lembar Jawaban</h1>
+    <p>Tanpa ketik jawaban siswa • Kamera Live &amp; Scan • Rekap + Analisis Butir Soal</p>
   </header>
 
-  <main class="app-container">
-    <div id="statusBar" class="status-bar">⏳ Memuat mesin pemindai gambar (OpenCV.js)...</div>
+  <main class="container">
+    <div id="statusBar" class="status">⏳ Memuat mesin pemindai gambar (OpenCV.js)...</div>
 
-    <!-- Pengaturan Jumlah Soal & Kunci Jawaban -->
+    <!-- 1. Pengaturan Soal & Kunci Jawaban (Tanpa Ketik Repot) -->
     <section class="card">
-      <div class="grid-2">
+      <div class="top-settings">
         <div>
-          <label for="jumlahSoal">Jumlah Soal Aktif (1–40):</label>
-          <input type="number" id="jumlahSoal" min="1" max="40" value="40" />
+          <label for="jumlahSoal">Jumlah Soal:</label>
+          <input type="number" id="jumlahSoal" min="1" max="40" value="30" />
         </div>
         <div>
-          <label for="jumlahKolom">Jumlah Kolom di Kertas (1–4):</label>
+          <label for="jumlahKolom">Kolom Kertas:</label>
           <select id="jumlahKolom">
-            <option value="4" selected>4 Kolom (Sesuai Lembar Jawaban)</option>
+            <option value="4" selected>4 Kolom (1–40)</option>
+            <option value="3">3 Kolom (1–30)</option>
             <option value="2">2 Kolom</option>
             <option value="1">1 Kolom</option>
           </select>
         </div>
+        <div class="btn-align">
+          <label class="btn btn-outline scan-key-btn">
+            🔑 Scan Lembar Kunci
+            <input type="file" id="keyFileInput" accept="image/*" hidden />
+          </label>
+        </div>
       </div>
 
       <div class="mt-12">
-        <label for="kunciJawaban">Kunci Jawaban (<span id="targetCount">40</span> Huruf A/B/C/D):</label>
-        <input type="text" id="kunciJawaban" maxlength="40" value="ABCDABCDABCDABCDABCDABCDABCDABCDABCDABCD" />
-        <small id="kunciInfo" class="hint">Terisi: 40 / 40 soal</small>
+        <label>Kunci Jawaban (Klik huruf untuk mengubah, atau scan lembar kunci):</label>
+        <div id="keyEditor" class="key-editor"></div>
       </div>
     </section>
 
-    <!-- Mode Kamera Live & Upload Scan -->
+    <!-- 2. Pemindai Kamera Live / Scan Foto -->
     <section class="card">
       <div class="btn-row">
         <button id="btnStartCam" class="btn btn-green" onclick="startCamera()">▶ Kamera Live</button>
-        <button id="btnFreeze" class="btn btn-orange" onclick="toggleFreeze()" disabled>⏸ Bekukan Hasil</button>
-        <label class="btn btn-blue file-btn">
-          📂 Scan / Foto
-          <input type="file" id="fileInput" accept="image/*" hidden />
+        <button id="btnFreeze" class="btn btn-orange" onclick="toggleFreeze()" disabled>⏸ Bekukan</button>
+        <label class="btn btn-blue">
+          📂 Scan / Foto Siswa
+          <input type="file" id="studentFileInput" accept="image/*" hidden />
         </label>
       </div>
 
@@ -58,43 +64,58 @@
       <img id="tempImg" alt="Preview" hidden />
     </section>
 
-    <!-- Ringkasan Nilai & Simpan ke Rekap -->
-    <section class="card score-card" id="scoreCard">
-      <div class="score-top">
+    <!-- 3. Hasil Koreksi Siswa Saat Ini -->
+    <section class="card">
+      <div class="score-head">
         <div>
-          <div class="score-label">NILAI OTOMATIS</div>
-          <div id="ringkasan" class="summary-text">Belum ada lembar jawaban yang dipindai</div>
+          <div class="muted-label">HASIL KOREKSI LEMBAR INI</div>
+          <div id="ringkasan" class="summary">Arahkan kamera atau pilih foto/scan lembar jawaban siswa</div>
         </div>
-        <div id="nilaiAkhir" class="score-value">-</div>
+        <div id="nilaiAkhir" class="big-score">-</div>
       </div>
 
-      <!-- Form Identitas Siswa untuk Disimpan ke Rekap -->
-      <div class="save-box">
-        <div class="grid-3">
-          <input type="text" id="namaSiswa" class="normal-input" placeholder="Nama Siswa / No. Test" />
-          <input type="text" id="kelasSiswa" class="normal-input" placeholder="Kelas (mis. IX-A)" />
-          <button class="btn btn-green" id="btnSimpanRekap" onclick="simpanKeRekap()" disabled>💾 Simpan ke Rekap</button>
-        </div>
+      <div class="save-bar">
+        <input type="text" id="namaSiswa" placeholder="Nama / No. Test siswa (opsional)" />
+        <input type="text" id="kelasSiswa" placeholder="Kelas (opsional)" />
+        <button id="btnSimpan" class="btn btn-green" onclick="simpanSiswa()" disabled>💾 Simpan ke Rekap</button>
       </div>
 
       <div id="detailGrid" class="detail-grid"></div>
     </section>
 
-    <!-- Tabel Rekap Nilai & Tombol Unduh Excel -->
+    <!-- 4. Hasil Analisis Semua Siswa -->
     <section class="card">
-      <div class="rekap-header">
-        <div>
-          <h2 class="section-title">📊 Rekap Nilai Siswa (<span id="totalSiswa">0</span>)</h2>
-          <small class="hint">Data tersimpan otomatis di browser ini</small>
+      <h2 class="h2-title">📈 Hasil Analisis Seluruh Siswa</h2>
+      <div id="statsCards" class="stats-grid">
+        <div class="stat-box"><span>Peserta</span><strong id="stPeserta">0</strong></div>
+        <div class="stat-box"><span>Rata-rata</span><strong id="stRata">-</strong></div>
+        <div class="stat-box"><span>Tertinggi</span><strong id="stMax">-</strong></div>
+        <div class="stat-box"><span>Terendah</span><strong id="stMin">-</strong></div>
+      </div>
+
+      <div class="mt-12">
+        <div class="muted-label mb-6">TINGKAT KEBERHASILAN PER NOMOR SOAL (% BENAR)</div>
+        <div id="itemAnalysisGrid" class="analysis-grid">
+          <div class="empty-msg">Belum ada data siswa untuk dianalisis.</div>
         </div>
-        <div class="btn-row-compact">
+      </div>
+    </section>
+
+    <!-- 5. Rekapan Semua Siswa & Unduh Excel -->
+    <section class="card">
+      <div class="rekap-top">
+        <div>
+          <h2 class="h2-title">📋 Rekap Nilai Semua Siswa (<span id="totalRekap">0</span>)</h2>
+          <small class="hint">Tersimpan otomatis di browser • Siap diunduh ke Excel</small>
+        </div>
+        <div class="btn-row-sm">
           <button class="btn btn-excel" onclick="unduhExcel()">📥 Unduh Excel (.xls)</button>
-          <button class="btn btn-red" onclick="hapusSemuaRekap()">🗑️ Reset</button>
+          <button class="btn btn-red" onclick="resetRekap()">🗑️ Hapus Semua</button>
         </div>
       </div>
 
       <div class="table-wrap">
-        <table id="tabelRekap">
+        <table>
           <thead>
             <tr>
               <th>No</th>
@@ -108,9 +129,7 @@
             </tr>
           </thead>
           <tbody id="bodyRekap">
-            <tr>
-              <td colspan="8" class="empty-row">Belum ada data nilai yang disimpan.</td>
-            </tr>
+            <tr><td colspan="8" class="empty-msg">Belum ada siswa tersimpan.</td></tr>
           </tbody>
         </table>
       </div>
